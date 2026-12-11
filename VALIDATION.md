@@ -1,52 +1,43 @@
-# Local pre-submission evaluation
+# Local pre-submission evaluation, version 2.0.0
 
-Date: 2026-12-11, Asia/Shanghai. Version: 1.0.0. These are **synthetic local integration checks**, not official cases, a hidden gold standard, or a base-Agent/Skill-Agent comparison.
-
-Environment observed: Ubuntu 24.04 under WSL, Python 3.12.3, LibreOffice 24.2.7.2, Poppler CLI, fontconfig; Nimbus Sans and Noto Sans CJK SC matched the fixture's requested families. Core scripts use the standard library; the provided Skill frontmatter validator also passed using the installed PyYAML environment.
+Reviewed 2026-12-11, Asia/Shanghai. This is a local integration and actual-artifact evaluation, not the official three-case benchmark or a base-Agent/Skill-Agent comparison. Version 1 received 68/100, partial (155614); detailed logs were inaccessible. No v2 official improvement is claimed before scoring.
 
 ## Reproduction
 
-Install the documented rendering tools, then run:
+Observed environment: Ubuntu 24.04 under WSL, Python 3.12.3, LibreOffice 24.2.7.2, Poppler, fontconfig and PyMuPDF. Core authoring uses the standard library. Nimbus Sans and Noto Sans CJK SC matched the requested families.
 
 ```bash
-python -B tests/integration.py --out /app/work/template-adapter-validation
+python -B tests/integration.py --out /app/work/regression
+python -B examples/paper_demo.py --paper /path/to/resnet-paper.pdf --out /app/work/paper-demo --refine
+python -B tests/scientific.py --demo /app/work/paper-demo --out /app/work/paper-checks
 ```
 
-The test generator creates original synthetic sources, two real PPTX templates, source/target decks, a native chart with its embedded XLSX data, and real PDF/PNG output in that work directory. Nothing generated is an official answer. The test retains `validation/checks.json`, plans, input fixtures, structure reports, exports and exact render logs. The main five-slide wide deck and five-slide 4:3 migrated deck are the review set. Examples have non-contiguous placeholder IDs 0, 7 and 19.
+Supply the original [CVPR 2016 paper](https://openaccess.thecvf.com/content_cvpr_2016/papers/He_Deep_Residual_Learning_CVPR_2016_paper.pdf) separately. The example reads the actual supplied PDF, retains a hash and page references, crops Fig.4, and writes its plan, editable PPTX, structure/evidence/change records and real PDF/PNGs. No external PDF or binary answer is bundled. Local public-paper outputs are illustrative, never formal cases.
 
-## Observed results
+## Observed evidence
 
-| Check group | Actual result |
+| Scope | Result |
 | --- | --- |
-| Template/content/evidence round trip | 5 slides; unchanged target layout/master/theme bytes on every slide; native editable table and native notes present; text operations preserved |
-| Real wide and 4:3 exports | Each produced a real 5-page PDF and 5 PNG previews; saved slide text matched PDF text in object bounds |
-| Deterministic generation | Rebuilding identical template/plan yielded byte-identical PPTX |
-| Cross-template objects | Native chart XML and embedded workbook bytes preserved; target canvas 720×540 pt; table grid dimensions now follow frame dimensions |
-| Repeated source-slide cloning | Separate notes parts; original notes retained and newly added notes not mixed between clones |
-| Missing inputs | Missing layout, image, source ID and placeholder rejected with explicit errors |
-| Geometry comparison | Two deliberately injected defects (distorted image, off-slide body) detected; both absent in corrected candidate |
-| Font absence | A deliberately nonexistent font was reported with its actual fallback |
-| Renderer absence | No fake PDF; explicit partial/error report; editable deck retained |
-| Original result contract | Unresolved required fields rejected; populated original fields and existing artifacts passed |
+| Original regression suite | 14/14 passed: template inheritance, wide/4:3 real exports, native chart/workbook migration, table grid/frame consistency, notes isolation, deterministic PPTX, missing inputs/fonts/renderer and original output contract |
+| Additional scientific suite | 12/12 passed: exact table rows and calculation; incorrect page, numeric substring, arithmetic/unit, category mapping, test protocol and case constraints; edited workbook/cache mismatch; dangling arrow reference; deterministic new scientific objects |
+| Actual public-paper deck | Six pages, planned 300 seconds, all six rendered PNGs inspected; actual delivery time was not measured |
+| Source numbers | Table2 values 27.94, 27.88, 28.54, 25.03; matched ImageNet validation, 10-crop, option A; 28.54−25.03=3.51 percentage points |
+| Native saved objects | Two chart series with workbook/cache agreement; editable table and nodes; seven audited vector-arrow routes; target template parts unchanged |
+| Real render | Six-page PDF and six PNGs; no saved-PPTX/PDF text mismatch; source figure axes/legends and all slide footers visible |
+| Science review | Thin training vs bold center-crop validation curves distinguished; addition precedes final ReLU; Table6 mean±SD/five runs/best value distinguished from unreported uncertainty and unequal model sizes |
 
-Fourteen integration checks passed. Direct visual inspection covered all 10 pages of the main wide/migrated decks, including the last Chinese slide, visible table headers/values, full image labels, zero-based native chart scale, title/body boundaries and consistent footer. One conservative estimated-text-overflow warning on the narrow second-slide title was inspected: actual rendered title fit without clipping. It remains a heuristic warning rather than a hidden font reduction.
+These tests intentionally inject faults and verify appropriate rejection. Their count is not a measure of scientific coverage or slide quality. Text extraction and source bindings do not establish causal interpretation or statistical validity. PPTX byte equality was checked; PDF metadata equality is not claimed.
 
-## Defects found and corrected before submission
+## Actual comparison and repairs
 
-1. Package-level XML prefixes caused LibreOffice to reject the first draft despite well-formed XML. A controlled comparison isolated the issue; relationships/content-types now serialize with compatible default namespaces.
-2. A wrong native-table graphicData URI produced an invisible table. Corrected the URI and added PPTX-to-PDF text checks. The visible final table and its numerical cells were inspected.
-3. Merely resizing a native table frame did not resize its internal column/row grid during 16:9→4:3 migration. Resizing now synchronizes grid/frame extents; audit checks their agreement, and the repaired render fits within the slide.
-4. Whole-page PDF reading order interleaved chart-axis labels with wrapped body text. Text comparison now uses object bounds to avoid this false mismatch. Text comparison still requires visual review for complex typography/groups.
-5. The repeat-run test initially reused a previously filled checkpoint. The runtime correctly preserved it; the test now creates an isolated new contract checkpoint.
+The initial v2 draft was compared to original author slides (PDF pp.13, 17, 18) and paper figures/tables. Details and source links are in references/paper-comparison.md. The matched paper allows checking method semantics and plotted source data; differing templates and the author's different p.18 metric prevent a controlled aesthetic score.
 
-## Comparison and remaining limits
+Observed repairs: LibreOffice rerouted the shortcut through modules, so routed arrows now use native fixed vector paths and preserve audited node/port metadata; explicit panel labels identify plain/residual plots; a shorter result headline and nearby numerical difference reduce scanning; SD, five runs and missing uncertainty are explicit; the conclusion now states the paper's findings and limits. A temporary text-box coordinate error was caught by actual PDF text comparison and corrected. Final rendered paths bypass both weight layers and rejoin at addition before the final activation.
 
-PPTAgent motivates reference-page editing; DeepPresenter motivates observed rendering before revision; Paper2Slides motivates stage checkpoints. This package adds a lightweight template relationship/part-hash proof, native table/frame checks, source mapping and honest per-page render state for the supplied-template task. Published systems were not rerun under matched model/budget conditions; no numerical claim of superiority is made.
+Prior v1 fixes remain covered by regression: package namespace serialization, native table graphic URI, table grid resizing during aspect-ratio migration and per-object PDF text checking. The earlier actual IEEE/Harvard/PPTAgent page comparison remains in references/visual-review.md; the new comparison does not replace it with method-only discussion.
 
-Technical validity is not scientific accuracy or presentation quality. This evaluation does not establish correctness on the withheld three cases, performance of the official DeepSeek Harness, time saved versus a base Agent, or Microsoft PowerPoint animation compatibility. PDF metadata may vary between renders; deterministic equality was checked for PPTX, not claimed for PDFs. New complex charts, equations, Strict OOXML and vendor-specific extensions may require the case's available authoring tools and explicit partial status if they cannot be verified.
+## Remaining limits and submission judgment
 
-Conclusion: the demonstrated template-adaptation and export path has no unresolved critical defect in the local review set and is suitable for one formal evaluation. Official scores must be queried from the platform after submission.
+All six final paper-demo pages were manually reviewed after rendering. The author's talk has progressive builds and broader experimental context; this six-page constrained demonstration is less complete. Original fine source-plot lines have limited contrast. Fixed routes must be updated when nodes move. Complex chart types, animations, equations, Strict OOXML and Microsoft PowerPoint playback are not certified. Unsupported workbook structures are reported as unchecked rather than certified equal.
 
-## Actual external visual comparison
-
-An additional review inspected IEEE technical-slide examples (PDF pp. 12–13), Harvard Catalyst's assertion-evidence example (p. 2), and the actual slide montage in PPTAgent Figure 5 (paper p. 7). The local result slide was weaker in evidence prominence and had redundant explanatory prose. A same-source, same-template revision enlarges the native chart, adds native values and relocates duplicate explanations to notes. See references/visual-review.md for sources, exact observed gaps, reproduction and remaining limitations. This is a visual artifact comparison, not an upstream model rerun or a fabricated quality score.
+The candidate has reproducible new capabilities and repaired observed defects, with no unresolved critical defect in the reviewed local set. This supports one formal evaluation, not a predicted score. Official gains, runtime compliance on the hidden inputs and generalization remain to be measured by the platform.

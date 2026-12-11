@@ -177,7 +177,10 @@ def extract(pdf, out):
 
 def crop(pdf,page,bbox,dpi,out):
     try:
-        import fitz
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
     except ImportError as e:
         raise RuntimeError('PDF crop requires PyMuPDF. Use environment PDF tool, or install PyMuPDF only if allowed.') from e
     doc=fitz.open(pdf)

@@ -34,6 +34,8 @@ Make `/app/work/plan.json` following [references/interface.md](references/interf
 
 Use one main point per slide. Scientific narratives normally connect question → gap → method → key evidence → limits → conclusion; adapt to the fixed task and audience. Distinguish association from causation, relative percent from percentage points, sample size from number of repetitions, author-reported results from your calculation. Write no invented statistics, error bars or comparisons. A neutral topic title is appropriate if evidence does not support a finding. Fixed slide count includes the cover if the case says total; never add slides merely to make text fit.
 
+For quantitative results, bind exact source rows to chart categories/series and declare dataset, split, metric, units and test protocol. Check arithmetic using `scripts/science.py`; distinguish percentage points from relative percent and mean ± SD from confidence intervals. Add case-specific page-count, time and mandatory-evidence constraints to the plan. See [references/scientific-objects.md](references/scientific-objects.md). These checks assist source review, not statistical or causal certification.
+
 ## 3. Map content to the actual template
 
 Prefer existing layout placeholders; use `from_slide` to clone a designed template page or `from_deck` + `from_slide` for a supplied starting slide. For cross-template migration, explicitly map source placeholder indices to target indices. Non-placeholder scientific objects and their media/chart/workbook relationships are preserved. Target master/layout/theme parts stay unchanged. Template sample text must be replaced or explicitly removed.
@@ -43,6 +45,8 @@ Use the supplied font/color/spacing hierarchy first. Shorten wording without cha
 Research figures use full-content **contain** scaling; the helper preserves aspect ratio. Inspect axes, tick labels, units, legend and all panel labels. For a PDF figure, crop the original full figure region with `runtime.py crop`, retain its PDF page/bbox/dpi and inspect the result. Cropped source figures remain images; do not claim they are editable data charts. Preserve existing native charts/tables; create native tables from supplied exact values. If native chart/diagram creation is required, use a real available authoring tool and audit the final package; a screenshot is not an equivalent editable chart. Never derive missing data from plot pixels without permission and an explicit uncertainty record.
 
 ## 4. Build the complete draft and validate real output
+
+The built-in `chart` operation creates grouped columns with embedded XLSX data and native labels. `diagram` creates editable nodes and source-grounded vector arrows with explicit ports/routes. Use them for supported simple scientific objects and available authoring tools for unsupported complex forms. Routed arrows are fixed vectors; update/rebuild them when moving nodes. Inspect rendered branch points, addition order and endpoints, because an Office importer can rewrite connector routing despite valid XML.
 
 ```bash
 python /skills/weekly-skill/scripts/deck.py build --template /actual/template.pptx --plan /app/work/plan.json --out /app/output/presentation.pptx
@@ -58,12 +62,14 @@ For visual quality, follow [references/visual-review.md](references/visual-revie
 
 ## 5. Finalize without overstating completion
 
+Use the same-paper comparison pattern in [references/paper-comparison.md](references/paper-comparison.md): method page versus original diagram, result page versus exact table and a real talk page, limitations versus actual source caveats. Keep panel identities and protocols explicit. Conclusions must close the research argument using actual findings and limits, rather than becoming generic presentation advice. Review the entire deck, not just the cover or one attractive result page.
+
 Fill `/app/output/result.json` with **all original contract fields** and actual deliverable paths, `case_id`, honest status, sources, uncertainties and change records. Include or link `evidence.json`, `changes.json`, `structure.json`, the actual render report, per-slide review and a copy of the final plan for reproduction. Retain source identities/hashes and software versions; copy inputs only if permitted/needed by the case. Check filenames and paths exist, then:
 
 ```bash
 python /skills/weekly-skill/scripts/runtime.py check-result --case /input/case.json --result /app/output/result.json
 ```
 
-Use complete only after source, template, editability, full-deck visual review and requested exports pass. Distinguish `missing_input`, `unverifiable` scientific claims, and `export_failed` software errors within the case's allowed status vocabulary. On timeout/failure keep the best editable deck and evidence already saved, identify affected pages and incomplete requirements. Never produce a fake PDF/PNG preview, fabricated software state, benchmark gain, judge score or success claim. The platform supplies the official three cases and baseline comparison; this package's examples are synthetic interface demonstrations only.
+Use complete only after source, template, editability, full-deck visual review and requested exports pass. Distinguish `missing_input`, `unverifiable` scientific claims, and `export_failed` software errors within the case's allowed status vocabulary. On timeout/failure keep the best editable deck and evidence already saved, identify affected pages and incomplete requirements. Never produce a fake PDF/PNG preview, fabricated software state, benchmark gain, judge score or success claim. The platform supplies the official three cases and baseline comparison; this package's synthetic interface and public-paper demonstrations are explicitly illustrative, not official answers.
 
 Read [references/interface.md](references/interface.md) for operations and recovery; [references/quality.md](references/quality.md) for review criteria. The example generator and README give a complete local smoke run, not prepared scientific answers.

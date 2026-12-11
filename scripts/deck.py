@@ -757,6 +757,8 @@ def build(template, plan_path, out):
         pkg.put(part, root)
         for op in spec.get('operations', []):
             kind = op['op']
+            if kind in ('chart','diagram') and (not op.get('source_ids') or any(i not in source_map for i in op['source_ids'])):
+                raise ValueError('Native scientific objects require actual source_ids')
             target = find_shape(root, op['target']) if 'target' in op else None
             if kind == 'text':
                 text_body(target, op['paragraphs'], op.get('font_size'))
@@ -768,6 +770,12 @@ def build(template, plan_path, out):
                 picture(pkg, part, root, op, target)
             elif kind == 'table':
                 table(pkg, part, root, op, target)
+            elif kind == 'chart':
+                from scientific_objects import chart
+                chart(pkg, part, root, op, target)
+            elif kind == 'diagram':
+                from scientific_objects import diagram
+                diagram(root, op)
             elif kind == 'move':
                 rect = op['rect_pt']
                 old = inherited_box(pkg, part, target)
@@ -787,7 +795,7 @@ def build(template, plan_path, out):
                     t.text = str(number)
         pkg.put(part, root)
         pkg.type(part, SLIDE_CT)
-        ids = list(dict.fromkeys(s for c in spec.get('claims', []) for s in c['source_ids']))
+        ids = list(dict.fromkeys([s for c in spec.get('claims', []) for s in c['source_ids']] + [s for op in spec.get('operations', []) for s in op.get('source_ids',[])]))
         source_text = '\n'.join(f"[{i}] {source_map[i]['file']} | " + json.dumps({k:v for k,v in source_map[i].items() if k not in ('file','id','sha256')}, ensure_ascii=False) for i in ids)
         note = 'Notes\n' + spec.get('notes', '') + '\n\nSources\n' + source_text
         notes(pkg, part, root, note, append=spec.get('append_notes', True))
@@ -924,9 +932,16 @@ def audit(deck, template=None, plan_path=None):
                         expected = '\n'.join(''.join(r['text'] for r in p['runs']) if isinstance(p,dict) else str(p) for p in ps)
                     if txt(s) != expected:
                         issue('error','text_roundtrip_mismatch',slide=slide['number'],shape=sid(s))
+    from scientific_objects import audit_objects
+    native = audit_objects(pkg)
+    for e in native['errors']:
+        detail=dict(e);code=detail.pop('error');issue('error',code,**detail)
+    for r in native['records']:
+        if 'workbook_matches_cache' in r and r['workbook_matches_cache'] is None:
+            issue('warning','chart_data_unchecked',slide=r['slide'],part=r['chart'],limitation=r.get('limitation'))
     return {'status': 'structure_pass' if not any(x['severity']=='error' for x in issues) else 'failed',
             'scientific_quality': 'requires_source_review', 'visual_quality': 'requires_render_review',
-            'slides': len(info['slides']), 'inheritance': proof, 'issues': issues, 'inventory': info}
+            'slides': len(info['slides']), 'inheritance': proof, 'issues': issues, 'inventory': info, 'native_objects':native}
 
 
 def main():

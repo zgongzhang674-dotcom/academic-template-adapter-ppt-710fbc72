@@ -1,5 +1,7 @@
 # Interface and recovery
 
+Version 2 adds source-bound native charts, editable vector diagrams, and scientific preflight. See [scientific-objects.md](scientific-objects.md) for the complete new operation and record schemas; existing operations below remain compatible.
+
 All paths in plans are explicit paths on the execution host. Coordinates are **points**, `[left, top, width, height]`, origin upper left (1 point = 12700 EMU). PDF crop bbox instead uses `[x0,y0,x1,y1]` in PDF page points. `from_slide` is 1-based presentation order, not a slide filename number. `layout` is an exact inspected name or part; ambiguous names fail. Existing package media/chart/workbook relationships are copied recursively without evaluating embedded content.
 
 ## Plan example (schematic, not an official answer)

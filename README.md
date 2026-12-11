@@ -1,6 +1,6 @@
 # Academic Template Adapter
 
-Version 1.0.0. A portable Agent skill for academic PPTX template adaptation with real inheritance, editable content, evidence and full-deck render review. See SKILL.md for the Agent workflow and references/interface.md for the JSON interface and failure handling. Original code is MIT licensed; upstream methods are credited in references/research.md.
+Version 2.0.0. A portable Agent skill for academic PPTX template adaptation with real inheritance, editable scientific objects, source-bound numbers and full-deck render review. See SKILL.md for the workflow, references/interface.md for core operations and references/scientific-objects.md for native charts, diagrams and preflight. Original code is MIT licensed; upstream methods are credited in references/research.md.
 
 ## Minimal runnable example
 
@@ -26,5 +26,7 @@ The example works in any writable output directory; replace paths explicitly. Co
 The deterministic helper does not decide which scientific claims are true. The Agent must read the original full materials, select evidence, resolve the exact output contract and review every actual rendered page. The package keeps native input charts and embedded workbooks, and can create native tables; it does not implement a universal new-chart, equation or animation authoring engine. Use the real environment's authoring tool for unsupported required features, then audit/render/review. Strict OOXML, macros, complex animation and nested-group editing are not certified. LibreOffice output is not proof of testing in Microsoft PowerPoint.
 
 Local validation findings are in VALIDATION.md. Official case comparison and scores come only from the Playground platform.
+
+Version 2 adds native grouped-column charts with embedded editable XLSX data, native vector diagrams with audited routes, exact source-row/condition bindings, decimal arithmetic checks and case-specific count/time/evidence constraints. A real public-paper demonstration can be generated with `python examples/paper_demo.py --paper /path/to/resnet-paper.pdf --out /app/work/paper-demo --refine`. Then run `python tests/scientific.py --demo /app/work/paper-demo --out /app/work/paper-demo-checks`. The paper is supplied separately; no third-party PDF or prepared official output is redistributed. See references/paper-comparison.md for actual comparison with the author’s CVPR presentation.
 
 Actual external slide comparisons and a reproducible same-template visual revision are documented in references/visual-review.md. After the integration checks, run `python examples/refine_results.py --validation-dir /app/work/template-adapter-validation/validation --out /app/work/template-adapter-visual-review` and inspect the generated PDF/PNGs before marking any visual review complete.
