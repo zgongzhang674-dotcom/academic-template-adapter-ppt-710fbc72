@@ -1,6 +1,6 @@
 # Interface and recovery
 
-Version 2 adds source-bound native charts, editable vector diagrams, and scientific preflight. See [scientific-objects.md](scientific-objects.md) for the complete new operation and record schemas; existing operations below remain compatible.
+Version 3 adds actual-template inheritance corrections, compact palette/style inspection, explicit cross-canvas reflow and native style adaptation. See [template-adaptation.md](template-adaptation.md). Version 2's source-bound native charts, editable vector diagrams and scientific preflight remain in [scientific-objects.md](scientific-objects.md).
 
 All paths in plans are explicit paths on the execution host. Coordinates are **points**, `[left, top, width, height]`, origin upper left (1 point = 12700 EMU). PDF crop bbox instead uses `[x0,y0,x1,y1]` in PDF page points. `from_slide` is 1-based presentation order, not a slide filename number. `layout` is an exact inspected name or part; ambiguous names fail. Existing package media/chart/workbook relationships are copied recursively without evaluating embedded content.
 
@@ -43,7 +43,7 @@ Selectors are `{"ph":7}`, `{"id":42}` or `{"name":"Unique name"}`. They must ide
 
 | `op` | Required fields | Behavior |
 | --- | --- | --- |
-| `text` | target, paragraphs | Replaces text in a native text shape; inherited theme/style retained. Optional font_size in points is an explicit recorded override. No automatic shrinking. |
+| `text` | target, paragraphs | Replaces text in a native text shape; inherited theme/style retained. Optional font_size and insets_pt [left,top,right,bottom] are explicit recorded overrides in points. Insets must be finite and nonnegative. No automatic shrinking. |
 | `textbox` | name, rect_pt, paragraphs, reason | Native fallback textbox. Optional font_size (20), color (theme slot tx1). It does not pretend to be a missing placeholder. |
 | `image` | path, target or rect_pt | Actual PNG/JPEG, full-image contain, no distortion. Optional name and alt. For a PDF/SVG, first render/crop through a real tool and keep source metadata. |
 | `table` | rows, target or rect_pt | Native editable table; rectangular exact values. Optional font_size (18), name and positive column_weights. No computed/invented values. |

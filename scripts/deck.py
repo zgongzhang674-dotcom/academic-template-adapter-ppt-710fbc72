@@ -284,10 +284,16 @@ def chain(pkg, part, shape):
         if layout:
             candidates = [x for x in shapes(pkg.get(layout)) if ph(x) and ph(x)['idx'] == p['idx']]
             result.extend(candidates[:1])
+            if candidates:
+                p = ph(candidates[0])
             part = layout
     master = pkg.target(part, 'slideMaster')
     if master:
-        typ = 'title' if p['type'] == 'ctrTitle' else p['type']
+        typ = p['type']
+        if typ in ('ctrTitle', 'vertTitle'):
+            typ = 'title'
+        elif typ in ('obj', 'subTitle', 'pic', 'chart', 'tbl', 'dgm', 'media', 'clipArt', 'vertBody', 'vertObj'):
+            typ = 'body'
         candidates = [x for x in shapes(pkg.get(master)) if ph(x) and ph(x)['type'] == typ]
         result.extend(candidates[:1])
     return result
@@ -299,21 +305,39 @@ def inherited_box(pkg, part, shape):
 
 def style(pkg, part, shape):
     size, latin, east, color = None, None, None, None
+    first = shape.find('p:txBody/a:p', NS)
+    pp0 = first.find('a:pPr', NS) if first is not None else None
+    level = int(pp0.get('lvl', '0')) if pp0 is not None else 0
+    candidates = []
     for s in chain(pkg, part, shape):
-        candidates = s.findall('.//a:rPr', NS) + s.findall('.//a:defRPr', NS) + s.findall('.//a:endParaRPr', NS)
-        for e in candidates:
-            if size is None and e.get('sz'):
-                size = int(e.get('sz')) / 100
-            for tag, current in [('a:latin', latin), ('a:ea', east)]:
-                f = e.find(tag, NS)
-                if f is not None and current is None:
-                    if tag == 'a:latin':
-                        latin = f.get('typeface')
-                    else:
-                        east = f.get('typeface')
-            c = e.find('a:solidFill/*', NS)
-            if color is None and c is not None:
-                color = {'kind': c.tag.split('}')[-1], 'value': c.get('val')}
+        for p in s.findall('p:txBody/a:p', NS):
+            pp0 = p.find('a:pPr', NS)
+            if (int(pp0.get('lvl','0')) if pp0 is not None else 0) == level:
+                candidates.extend(p.findall('a:r/a:rPr',NS)+p.findall('a:pPr/a:defRPr',NS)+p.findall('a:endParaRPr',NS))
+                break
+        candidates.extend(s.findall(f'p:txBody/a:lstStyle/a:lvl{level+1}pPr/a:defRPr',NS))
+        candidates.extend(s.findall('p:txBody/a:lstStyle/a:defPPr/a:defRPr',NS))
+    parent = pkg.target(part,'slideLayout') if pkg.get(part).tag == q('p:sld') else part
+    master = pkg.target(parent,'slideMaster') if parent else None
+    placeholder = ph(shape)
+    typ = placeholder['type'] if placeholder else None
+    branch = 'titleStyle' if typ in ('title','ctrTitle','vertTitle') else 'bodyStyle' if typ in ('body','obj','pic','chart','tbl','dgm','media','clipArt','vertBody','vertObj') else 'otherStyle'
+    if master:
+        candidates.extend(pkg.get(master).findall(f'p:txStyles/p:{branch}/a:lvl{level+1}pPr/a:defRPr',NS))
+    candidates.extend(pkg.root.findall(f'p:defaultTextStyle/a:lvl{level+1}pPr/a:defRPr',NS))
+    for e in candidates:
+        if size is None and e.get('sz'):
+            size = int(e.get('sz')) / 100
+        for tag, current in [('a:latin', latin), ('a:ea', east)]:
+            f = e.find(tag, NS)
+            if f is not None and current is None:
+                if tag == 'a:latin':
+                    latin = f.get('typeface')
+                else:
+                    east = f.get('typeface')
+        c = e.find('a:solidFill/*', NS)
+        if color is None and c is not None:
+            color = {'kind': c.tag.split('}')[-1], 'value': c.get('val')}
     return {'size_pt': size, 'latin': latin, 'east_asian': east, 'color': color}
 
 
@@ -344,6 +368,27 @@ def inventory(pkg):
                 for i, part in enumerate(pkg.slides(), 1)],
             'theme_fonts': sorted(set(re.findall(r'typeface="([^"]*)"', '\n'.join(
                 v.decode('utf-8', errors='replace') for k, v in pkg.data.items() if '/theme/' in k and k.endswith('.xml')))) - {''})}
+
+
+def template_summary(pkg):
+    """Compact inspection without sample paragraphs; colors remain actual theme values."""
+    info = inventory(pkg)
+    layouts = []
+    themes = {}
+    for layout in info['layouts']:
+        master = layout['master']
+        theme = pkg.target(master, 'theme') if master else None
+        cmap = pkg.get(master).find('p:clrMap', NS) if master else None
+        layouts.append({**{k:layout[k] for k in ('part','name','type','master')},
+                        'theme':theme, 'master_color_map':dict(cmap.attrib) if cmap is not None else {},
+                        'placeholders':[{k:s[k] for k in ('id','name','placeholder','rect_pt','style')} for s in layout['shapes'] if s['placeholder']]})
+        if theme and theme not in themes:
+            colors = pkg.get(theme).find('a:themeElements/a:clrScheme', NS)
+            themes[theme] = {c.tag.split('}')[-1]:dict(list(c)[0].attrib) for c in colors if len(c)} if colors is not None else {}
+    return {'file':info['file'],'sha256':info['sha256'],'size_pt':info['size_pt'],
+            'layouts':layouts,'theme_colors':themes,'theme_fonts':info['theme_fonts'],
+            'slides':[{'number':s['number'],'layout':s['layout'],'shape_count':len(s['shapes'])} for s in info['slides']],
+            'limits':'Primary paragraph style only; color transforms, overrides, mixed runs, fonts and backgrounds need actual render review. Use full inspect for existing slide content.'}
 
 
 def pick_layout(pkg, identifier):
@@ -410,7 +455,7 @@ def setbox(shape, rect):
                     e.set(attr, str(round(int(e.get(attr))*length*EMU/total)))
 
 
-def text_body(shape, paragraphs, font_size=None):
+def text_body(shape, paragraphs, font_size=None, insets_pt=None):
     body = shape.find('p:txBody', NS)
     if body is None:
         raise ValueError('Selected object is not an editable text shape')
@@ -424,6 +469,11 @@ def text_body(shape, paragraphs, font_size=None):
     if bp is None:
         bp = ET.Element(q('a:bodyPr'))
         body.insert(0, bp)
+    if insets_pt is not None:
+        if len(insets_pt) != 4 or not all(math.isfinite(float(v)) and float(v) >= 0 for v in insets_pt):
+            raise ValueError('insets_pt needs four finite nonnegative values: left, top, right, bottom')
+        for key, value in zip(('lIns','tIns','rIns','bIns'), insets_pt):
+            bp.set(key, str(round(float(value)*EMU)))
     for child in list(bp):
         if child.tag in {q('a:normAutofit'), q('a:spAutoFit'), q('a:noAutofit')}:
             bp.remove(child)
@@ -648,6 +698,55 @@ def notes(pkg, part, root, text, append=True):
     pkg.link(part, 'notesSlide', note)
 
 
+def adapt_native_style(pkg, part, root, config):
+    """Explicit, logged visual adjustments; never alter scientific data or images."""
+    mapping = config.get('scheme_color_map', {})
+    scale = config.get('content_font_scale')
+    if not mapping and scale is None:
+        return
+    if not config.get('adaptation_reason'):
+        raise ValueError('Color/font adaptation requires adaptation_reason')
+    allowed = {'dk1','dk2','lt1','lt2','bg1','bg2','tx1','tx2','hlink','folHlink'} | {'accent'+str(i) for i in range(1,7)}
+    if any(k not in allowed or v not in allowed for k,v in mapping.items()):
+        raise ValueError('scheme_color_map must use actual theme tokens')
+    if scale is not None:
+        scale = float(scale)
+        if not .5 <= scale <= 2 or not config.get('min_content_font_pt'):
+            raise ValueError('Explicit font scale needs 0.5..2 and min_content_font_pt')
+    floor = float(config.get('min_content_font_pt',14))
+    if not math.isfinite(floor) or not 10 <= floor <= 72:
+        raise ValueError('min_content_font_pt must be finite and within 10..72; actual readability still requires review')
+    def change(element):
+        for e in element.iter():
+            if e.tag == q('a:schemeClr') and e.get('val') in mapping:
+                e.set('val',mapping[e.get('val')])
+            if scale is not None and e.tag in (q('a:rPr'),q('a:defRPr'),q('a:endParaRPr')) and e.get('sz'):
+                old = int(e.get('sz'))/100
+                e.set('sz',str(round(max(min(old,floor),old*scale)*100)))
+    for shape in shapes(root):
+        if not sid(shape) or ph(shape):
+            continue  # target title/body placeholders retain template typography
+        change(shape)
+        for chart_ref in shape.findall('.//{http://schemas.openxmlformats.org/drawingml/2006/chart}chart'):
+            rid=chart_ref.get(q('r:id'))
+            rr=next((r for r in pkg.rels(part) if r['Id']==rid),None)
+            if rr is None: continue
+            old=resolve(part,rr['Target'])
+            # Copy chart XML before restyling so other slides remain unchanged.
+            new=pkg.unique('ppt/charts','xml'); chart=pkg.get(old);change(chart)
+            pkg.put(new,chart);pkg.type(new,pkg.content_type(old))
+            rows=[]
+            for r in pkg.rels(old):
+                row=dict(r)
+                if row.get('TargetMode')!='External':
+                    row['Target']=pp.relpath(resolve(old,row['Target']),pp.dirname(new))
+                rows.append(row)
+            pkg.setrels(new,rows)
+            chart_ref.set(q('r:id'),pkg.link(part,'chart',new))
+            if not any(e.get(q('r:id'))==rid for e in root.iter()):
+                pkg.setrels(part,[r for r in pkg.rels(part) if r['Id']!=rid])
+
+
 def migrate(pkg, src, source_part, dest, layout, config, changes):
     root = src.get(source_part)
     # Repeatedly cloning the same reference page must not share a notes part.
@@ -682,11 +781,36 @@ def migrate(pkg, src, source_part, dest, layout, config, changes):
         root.set('showMasterSp', '1')
         sx = min(pkg.size[0] / src.size[0], pkg.size[1] / src.size[1])
         dx, dy = (pkg.size[0]-src.size[0]*sx)/2, (pkg.size[1]-src.size[1]*sx)/2
+        content_transform = None
+        if config.get('content_rect_pt'):
+            if not config.get('adaptation_reason'):
+                raise ValueError('Content reflow requires adaptation_reason')
+            rect = config['content_rect_pt']
+            if len(rect) != 4 or not all(math.isfinite(float(v)) for v in rect) or min(rect[2:]) <= 0:
+                raise ValueError('Invalid content_rect_pt')
+            if rect[0] < 0 or rect[1] < 0 or rect[0]+rect[2] > pkg.size[0] or rect[1]+rect[3] > pkg.size[1]:
+                raise ValueError('content_rect_pt must stay inside the target canvas')
+            boxes=[inherited_box(src,source_part,s) for s in shapes(root) if sid(s) and ph(s) is None]
+            boxes=[b for b in boxes if b and b[2]>0 and b[3]>0]
+            if boxes:
+                x0=min(b[0] for b in boxes);y0=min(b[1] for b in boxes)
+                x1=max(b[0]+b[2] for b in boxes);y1=max(b[1]+b[3] for b in boxes)
+                x,y,w,h=config['content_rect_pt']
+                if w<=0 or h<=0:raise ValueError('Invalid content_rect_pt')
+                factor=min(w/(x1-x0),h/(y1-y0))
+                content_transform=(factor,x+(w-(x1-x0)*factor)/2-x0*factor,y+(h-(y1-y0)*factor)/2-y0*factor)
         for s in shapes(root):
             p = ph(s)
             b = inherited_box(src, source_part, s)
+            factor,ox,oy=content_transform if content_transform and p is None else (sx,dx,dy)
             if b:
-                setbox(s, [dx+b[0]*sx, dy+b[1]*sx, b[2]*sx, b[3]*sx])
+                setbox(s, [ox+b[0]*factor, oy+b[1]*factor, b[2]*factor, b[3]*factor])
+            nv=s.find('.//p:cNvPr',NS)
+            desc=nv.get('descr','') if nv is not None else ''
+            if desc.startswith('Scientific fixed route: '):
+                meta=json.loads(desc.split(': ',1)[1])
+                meta['route_pt']=[[ox+x*factor,oy+y*factor] for x,y in meta['route_pt']]
+                nv.set('descr','Scientific fixed route: '+json.dumps(meta))
             if p:
                 target_idx = mapping.get(p['idx'])
                 if target_idx is None:
@@ -714,6 +838,11 @@ def migrate(pkg, src, source_part, dest, layout, config, changes):
                     if tb:
                         setbox(s, contain(tb, b[2]/b[3]))
                 changes.append({'source_shape': sid(s), 'source_placeholder': p, 'target_placeholder': ph(s), 'action': 'map_to_target_layout'})
+        adapt_native_style(pkg,dest,root,config)
+        if content_transform or config.get('scheme_color_map') or config.get('content_font_scale'):
+            changes.append({'action':'explicit_content_adaptation','reason':config.get('adaptation_reason'),
+                            'content_transform':content_transform,'font_scale':config.get('content_font_scale'),
+                            'font_floor_pt':config.get('min_content_font_pt'),'scheme_color_map':config.get('scheme_color_map',{})})
     return root
 
 
@@ -761,7 +890,7 @@ def build(template, plan_path, out):
                 raise ValueError('Native scientific objects require actual source_ids')
             target = find_shape(root, op['target']) if 'target' in op else None
             if kind == 'text':
-                text_body(target, op['paragraphs'], op.get('font_size'))
+                text_body(target, op['paragraphs'], op.get('font_size'), op.get('insets_pt'))
             elif kind == 'textbox':
                 if not op.get('reason'):
                     raise ValueError('A fallback textbox requires a recorded reason')
@@ -947,13 +1076,13 @@ def audit(deck, template=None, plan_path=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     s = p.add_subparsers(dest='command', required=True)
-    i = s.add_parser('inspect'); i.add_argument('deck'); i.add_argument('--out', required=True)
+    i = s.add_parser('inspect'); i.add_argument('deck'); i.add_argument('--out', required=True); i.add_argument('--summary', action='store_true')
     b = s.add_parser('build'); b.add_argument('--template', required=True); b.add_argument('--plan', required=True); b.add_argument('--out', required=True)
     a = s.add_parser('audit'); a.add_argument('deck'); a.add_argument('--template'); a.add_argument('--plan'); a.add_argument('--out', required=True)
     args = p.parse_args()
     try:
         if args.command == 'inspect':
-            write_json(args.out, inventory(Package(args.deck)))
+            write_json(args.out, (template_summary if args.summary else inventory)(Package(args.deck)))
         elif args.command == 'build':
             build(args.template, args.plan, args.out)
         elif args.command == 'audit':
